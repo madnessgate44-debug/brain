@@ -225,42 +225,121 @@ def _evidence(tmp_path: Path, name: str, body: str) -> None:
     (d / name).write_text(body, encoding="utf-8")
 
 
-def test_evidence_link_reads_a_real_conversation_link(pa, tmp_path):
-    p = tmp_path / "e.md"
-    p.write_text(
-        "# Session agent loop\n\nStatus: LIVE — conversation started\n\n"
-        "- app_conversation_id: abc\n- link: https://app.all-hands.dev/canvas/conversations/abc\n",
-        encoding="utf-8",
+def _trace_body(issue="issues/1", pull="pull/2", run="actions/runs/3",
+                conversation="c0ffee1234abcd56", link="https://app.all-hands.dev/canvas/conversations/c0ffee1234abcd56"):
+    return (
+        "# Session agent loop\n\nStatus: LIVE — issue carried to a pull request\n\n"
+        f"- issue: https://github.com/o/r/{issue}\n"
+        f"- pull_request: https://github.com/o/r/{pull}\n"
+        f"- run: https://github.com/o/r/{run}\n"
+        f"- app_conversation_id: {conversation}\n"
+        f"- link: {link}\n"
     )
-    assert pa.evidence_link(p) == "https://app.all-hands.dev/canvas/conversations/abc"
 
 
-def test_evidence_link_is_empty_for_a_dry_run(pa, tmp_path):
+def _github(states):
+    """A fake `fetch` that answers by API path suffix."""
+    def fetch(path: str):
+        for suffix, payload in states.items():
+            if path.endswith(suffix):
+                return payload
+        raise AssertionError(f"unexpected fetch {path}")
+    return fetch
+
+
+def _recorded_trace(pa, tmp_path, body):
+    p = tmp_path / "e.md"
+    p.write_text(body, encoding="utf-8")
+    return pa.evidence_trace(p)
+
+
+def _live_states(conversation="c0ffee1234abcd56", pull_created="2026-11-28T14:10:00Z"):
+    return {
+        "/issues/1": {"number": 1, "created_at": "2026-11-28T14:06:00Z",
+                      "body": f"gap, filed by https://app.all-hands.dev/canvas/conversations/{conversation}"},
+        "/pulls/2": {"number": 2, "created_at": pull_created,
+                     "body": f"closes #1; opened by conversation {conversation}"},
+        "/runs/3": {"id": 3, "status": "completed", "created_at": "2026-11-28T14:00:00Z"},
+    }
+
+
+def test_evidence_trace_reads_the_conversation_id(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _trace_body())
+    assert trace["conversation"] == "c0ffee1234abcd56"
+    assert trace["issue"].endswith("/issues/1")
+    assert trace["run"].endswith("/actions/runs/3")
+
+
+def test_evidence_trace_is_empty_for_a_dry_run(pa, tmp_path):
     p = tmp_path / "e.md"
     p.write_text(
         "# Session agent loop\n\nStatus: DRY RUN — no conversation started\n\n"
         "- app_conversation_id: (none)\n- link: (none)\n",
         encoding="utf-8",
     )
-    assert pa.evidence_link(p) == ""
+    assert not any(pa.evidence_trace(p).values())
 
 
-def test_depth_rejects_a_dry_run_as_live_evidence(pa, tmp_path):
-    """W3: a dry run in the evidence dir is a presence, not a proof."""
+def test_verify_trace_accepts_a_causal_chain(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _trace_body())
+    state, why = pa.verify_trace(trace, _github(_live_states()))
+    assert state == "verified", why
+    assert "c0ffee1234abcd56" in why and "issue #1" in why and "pull request #2" in why
+
+
+def test_verify_trace_refutes_artifacts_that_do_not_name_the_conversation(pa, tmp_path):
+    """The actor who opens the PR is the same user either way; the conversation id is not."""
+    trace = _recorded_trace(pa, tmp_path, _trace_body())
+    states = _live_states()
+    states["/pulls/2"]["body"] = "closes #1"
+    state, why = pa.verify_trace(trace, _github(states))
+    assert state == "missing" and "does not name conversation c0ffee1234abcd56" in why
+
+
+def test_verify_trace_refutes_an_artifact_older_than_the_run(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _trace_body())
+    states = _live_states(pull_created="2026-11-27T09:00:00Z")
+    state, why = pa.verify_trace(trace, _github(states))
+    assert state == "missing" and "existed before run 3 started" in why
+
+
+def test_verify_trace_without_a_conversation_is_missing(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _trace_body(conversation="", link=""))
+    state, why = pa.verify_trace(trace, _github(_live_states()))
+    assert state == "missing" and "no conversation id" in why
+
+
+def test_verify_trace_without_github_is_unverified(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _trace_body())
+    state, _ = pa.verify_trace(trace, lambda path: None)
+    assert state == "unverified"
+
+
+def test_depth_reports_a_conversation_only_file_as_partial(pa, tmp_path):
+    """The 2026-11-08 record proves the loop started; it never names an issue or a pull request."""
     _company_tree(tmp_path)
-    _evidence(tmp_path, "session-loop-1.md",
-              "# Session agent loop\n\nStatus: DRY RUN — no conversation started\n\n"
-              "- app_conversation_id: (none)\n- link: (none)\n")
+    _evidence(tmp_path, "session-loop-2.md", _trace_body(issue="pull/2", link=""))
     f = next(d for d in pa.depth_findings(tmp_path / "brain") if "live issue" in d["finding"])
-    assert f["status"] == "MISSING"
+    assert f["status"] == "PARTIAL"
+    assert any("c0ffee1234abcd56" in row for row in f["evidence"])
 
 
-def test_depth_passes_with_a_real_live_run_link(pa, tmp_path):
+def test_depth_passes_verified_trace_and_keeps_a_refuted_one_visible(pa, tmp_path):
     _company_tree(tmp_path)
-    _evidence(tmp_path, "session-loop-2.md",
-              "# Session agent loop\n\nStatus: LIVE — conversation started\n\n"
-              "- app_conversation_id: conv-9\n"
-              "- link: https://app.all-hands.dev/canvas/conversations/conv-9\n")
-    f = next(d for d in pa.depth_findings(tmp_path / "brain") if "live issue" in d["finding"])
+    _evidence(tmp_path, "session-loop-live.md", _trace_body())
+    _evidence(tmp_path, "session-loop-stale.md", _trace_body(pull="pull/4", conversation="badc0de1234abcd56"))
+    states = _live_states()
+    states["/pulls/4"] = {"number": 4, "created_at": "2026-11-27T09:00:00Z", "body": "x"}
+    f = next(d for d in pa.depth_findings(tmp_path / "brain", _github(states)) if "live issue" in d["finding"])
     assert f["status"] == "OK"
-    assert any("conv-9" in e for e in f["evidence"])
+    assert any("session-loop-live.md" in row for row in f["evidence"])
+    assert any(row.startswith("refuted: session-loop-stale.md") for row in f["evidence"])
+
+
+def test_depth_is_partial_when_every_trace_is_refuted(pa, tmp_path):
+    _company_tree(tmp_path)
+    _evidence(tmp_path, "session-loop-stale.md", _trace_body())
+    states = _live_states()
+    states["/pulls/2"]["body"] = "closes #1"
+    f = next(d for d in pa.depth_findings(tmp_path / "brain", _github(states)) if "live issue" in d["finding"])
+    assert f["status"] == "PARTIAL"
