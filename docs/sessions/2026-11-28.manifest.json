@@ -1,0 +1,149 @@
+{
+ "date": "2026-11-28",
+ "count": 13,
+ "conversations": [
+  {
+   "id": "226ca3a798c249eeb04f18c6ca4df267",
+   "title": "Openhands loop \u2014 2026-11-28 00:06:40 UTC",
+   "events": 196,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 0,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "56a2cbbb0e58432866a142058d41a457e098a5902b26fe01d7d683d69a15941b"
+  },
+  {
+   "id": "a5bae67385694359b393a9874a8ff973",
+   "title": "Openhands loop \u2014 2026-11-28 02:03:29 UTC",
+   "events": 189,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "0e103b47eed6a1c4b894d03d55183e594c509cc8d5293ea3c50fd5f5b8830543"
+  },
+  {
+   "id": "048b07d3f7de4881b728eab37c679fe1",
+   "title": "Openhands loop \u2014 2026-11-28 04:01:29 UTC",
+   "events": 181,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "7ebccb1a3b048554fcddf5b86f6b8da079a795d81ecb221b7ae46f03f886c46a"
+  },
+  {
+   "id": "46d9b2e926194ef1a95adce89d0c0781",
+   "title": "Openhands loop \u2014 2026-11-28 06:02:33 UTC",
+   "events": 156,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "ae0eca1ceab7f925166d4788434c330c8baa011f55cf02cb4b39d3be2fcc5c40"
+  },
+  {
+   "id": "d497f987f34e40d29fdcc9f89a5f9690",
+   "title": "Openhands loop \u2014 2026-11-28 08:05:37 UTC",
+   "events": 154,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "92389bec20d3d1fecf54b5739f3b73f360ca83c220f6a27ddb07da2780a0b465"
+  },
+  {
+   "id": "eeb33de6a8ab4e28bc9de5a72db79903",
+   "title": "Openhands loop \u2014 2026-11-28 10:02:42 UTC",
+   "events": 187,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "444040d885b0f459d9a7882df5322e62081b611d104b03afcee8c35eae912159"
+  },
+  {
+   "id": "eebd007ea8574b1895d3a560bdba9279",
+   "title": "Openhands loop \u2014 2026-11-28 12:02:28 UTC",
+   "events": 156,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "0cefd3f81409aac349e52ebf95b2b953df61133b6848b0a81d9756838685387b"
+  },
+  {
+   "id": "f942394faba34645a6e1b173bd9655e0",
+   "title": "Session agent loop \u2014 find and fix a real defect",
+   "events": 582,
+   "pages": 6,
+   "owner_messages": 1,
+   "agent_messages": 1,
+   "automation": false,
+   "sandbox_status": "PAUSED",
+   "log_sha256": "11d8af7bf67e2c11e64d11d6236757a6e0b10b589a3dac0c0ecc8e6ef5beff4b"
+  },
+  {
+   "id": "c660355195b5461996484ada36019db0",
+   "title": "Openhands loop \u2014 2026-11-28 14:04:20 UTC",
+   "events": 218,
+   "pages": 3,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "68f7dff81dc2a70ee80732f4135ee94b25dd6ecc51b1d6793e4b47d3f050d0ed"
+  },
+  {
+   "id": "d2d92255c20c4d43a82a3f65242b6218",
+   "title": "Openhands loop \u2014 2026-11-28 16:02:31 UTC",
+   "events": 233,
+   "pages": 3,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "7ba657e5d20d2c425121dab11269165a9f60ab6f513766f1e98e478fc221acb3"
+  },
+  {
+   "id": "4a99c13740fc474a8ce6bd13b9bb8f1c",
+   "title": "Openhands loop \u2014 2026-11-28 18:01:21 UTC",
+   "events": 180,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "2a862cca47ee91eb8d9fad4e64b37aebc7db38f59f17f6354092d5be294c2f19"
+  },
+  {
+   "id": "98dbd0f098ef4deab05d93fe961479b5",
+   "title": "Openhands loop \u2014 2026-11-28 20:01:53 UTC",
+   "events": 151,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "a0e52256bedfda0448fd99d51059560a01b43d8b21de7f1f695ab598a0de32d3"
+  },
+  {
+   "id": "508c42bbf6844d6ab769768e686d0bf7",
+   "title": "Openhands loop \u2014 2026-11-28 22:01:57 UTC",
+   "events": 192,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "9e25f54bdd6d3d408eba71490f3c86927071486a96c8abe2299d86113a2b65a5"
+  }
+ ]
+}
