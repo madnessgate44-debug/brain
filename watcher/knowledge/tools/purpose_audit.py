@@ -100,6 +100,9 @@ GITHUB_TRACE = re.compile(
     r"^https://github\.com/([^/\s]+/[^/\s]+)/(issues|pull|actions/runs)/(\d+)$"
 )
 CANVAS_CONVERSATION = re.compile(r"^https://app\.all-hands\.dev/canvas/conversations/([\w-]+)$")
+# The engine mints this name at runtime (brain/company/tools.py:151, uuid4().hex[:12]), so it is
+# unknowable before the run that prints it — the engine path's equivalent of a conversation id.
+MISSION_BRANCH = re.compile(r"^brain/mission-[0-9a-f]{12}$")
 
 
 def _field(stripped: str, name: str) -> str:
@@ -110,6 +113,11 @@ def _field(stripped: str, name: str) -> str:
     return ""
 
 
+def _plain_field(stripped: str, name: str) -> str:
+    prefix = f"- {name}:"
+    return stripped[len(prefix):].strip() if stripped.startswith(prefix) else ""
+
+
 def evidence_trace(path: Path) -> dict:
     """Return what an evidence file records: issue, pull_request, run, conversation.
 
@@ -117,11 +125,14 @@ def evidence_trace(path: Path) -> dict:
     issue to a pull request (W3), so the link is reduced to its conversation id and kept
     separately. Issue, pull request and run count only when they sit on one repository.
     """
-    trace = {"issue": "", "pull_request": "", "run": "", "conversation": ""}
+    trace = {"issue": "", "pull_request": "", "run": "", "conversation": "", "branch": ""}
     for line in _read(path).splitlines():
         stripped = line.strip()
         for key in ("issue", "pull_request", "run"):
             trace[key] = _field(stripped, key) or trace[key]
+        branch = _plain_field(stripped, "branch")
+        if MISSION_BRANCH.match(branch):
+            trace["branch"] = branch
         if stripped.startswith("- app_conversation_id:"):
             value = stripped.split(":", 1)[1].strip()
             trace["conversation"] = value if re.fullmatch(r"[\w-]{8,}", value) else ""
@@ -196,9 +207,9 @@ def verify_trace(trace: dict, fetch) -> tuple[str, str]:
         return "missing", "no issue + pull request pair on one repository"
     if run_kind != "actions/runs" or run_repo != repo:
         return "missing", "no workflow run on that repository, so nothing ties the pair to a run"
-    if not conversation:
-        return "missing", ("no conversation id recorded, so nothing ties the artifacts to the "
-                           "run that started it")
+    if not conversation and not trace.get("branch"):
+        return "missing", ("no conversation id and no runtime mission branch recorded, so nothing "
+                           "ties the artifacts to the run")
     issue = fetch(f"/repos/{repo}/issues/{issue_no}")
     pull = fetch(f"/repos/{repo}/pulls/{pull_no}")
     run = fetch(f"/repos/{repo}/actions/runs/{run_id}")
@@ -218,8 +229,14 @@ def verify_trace(trace: dict, fetch) -> tuple[str, str]:
     run_at = _iso(run.get("created_at", ""))
     issue_at = _iso(issue.get("created_at", ""))
     pull_at = _iso(pull.get("created_at", ""))
-    if not (run_at and issue_at and pull_at):
-        return "unverified", f"run {run_id} or its artifacts lack the timestamps to order them"
+    if not (run_at and pull_at):
+        return "unverified", (f"run {run_id} or pull request #{pull_no} lacks the timestamps to "
+                              "order them")
+    if not conversation:
+        return _verify_mission_branch(repo, issue_no, pull_no, run_id, trace.get("branch", ""),
+                                      fetch, pull, run_at, pull_at)
+    if not issue_at:
+        return "unverified", f"issue #{issue_no} lacks a creation time to order it against the run"
     if issue_at < run_at or pull_at < run_at:
         return "missing", (f"issue #{issue_no} or pull request #{pull_no} existed before run "
                            f"{run_id} started, so the run did not produce it")
@@ -231,6 +248,50 @@ def verify_trace(trace: dict, fetch) -> tuple[str, str]:
     return "verified", (f"run {run_id} started {run_at:%Y-%m-%dT%H:%M:%SZ} and started "
                         f"conversation {conversation}, which filed issue #{issue_no} and opened "
                         f"pull request #{pull_no}")
+
+
+def _verify_mission_branch(repo: str, issue_no: str, pull_no: str, run_id: str, branch: str,
+                           fetch, pull: dict, run_at: datetime, pull_at: datetime
+                           ) -> tuple[str, str]:
+    """Engine path: did this run carry this issue to this pull request?
+
+    The session loop proves itself with a conversation id. The engine has no conversation; it
+    mints `brain/mission-<12 hex>` at runtime (brain/company/tools.py:151) and prints it only in
+    its own log and in the result comment it posts on the issue. So the tie is: the pull request
+    sits on that unguessable branch, and a bot comment on the issue names the branch, the pull
+    request and the run together. The issue legitimately predates the run — the workflow fires on
+    `issues: edited` as well as `opened`, and an owner edit is a retry of an existing mission.
+    """
+    if not MISSION_BRANCH.match(branch):
+        return "missing", ("no conversation id and no runtime mission branch recorded, so nothing "
+                           "ties the artifacts to the run")
+    if pull_at < run_at:
+        return "missing", (f"pull request #{pull_no} existed before run {run_id} started, so the "
+                           "run did not produce it")
+    head = (pull.get("head") or {}).get("ref", "")
+    if head != branch:
+        return "missing", (f"pull request #{pull_no} is on {head or 'an unknown branch'}, not the "
+                           f"branch {branch} the run reports")
+    comments = fetch(f"/repos/{repo}/issues/{issue_no}/comments?per_page=100")
+    if comments is None:
+        return "unverified", ("GitHub was not read for the issue's comments, so the trace is not "
+                              "checked")
+    if isinstance(comments, dict):
+        if comments.get("__http__") == 404:
+            return "missing", f"issue #{issue_no} does not exist"
+        return "unverified", "the issue's comments could not be read"
+    pull_url = f"https://github.com/{repo}/pull/{pull_no}"
+    run_url = f"https://github.com/{repo}/actions/runs/{run_id}"
+    for comment in comments:
+        body = str(comment.get("body") or "")
+        if (comment.get("user") or {}).get("type") != "Bot":
+            continue
+        if branch in body and pull_url in body and run_url in body:
+            return "verified", (f"run {run_id} minted branch {branch} and posted it with pull "
+                                f"request #{pull_no} in a comment on issue #{issue_no}, and pull "
+                                f"request #{pull_no} is on that branch")
+    return "missing", (f"no bot comment on issue #{issue_no} names branch {branch}, pull request "
+                       f"#{pull_no} and run {run_id}, so nothing ties the artifacts to the run")
 
 
 def depth_findings(root: Path, verify=None) -> list[dict]:

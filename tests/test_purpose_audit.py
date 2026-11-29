@@ -343,3 +343,92 @@ def test_depth_is_partial_when_every_trace_is_refuted(pa, tmp_path):
     states["/pulls/2"]["body"] = "closes #1"
     f = next(d for d in pa.depth_findings(tmp_path / "brain", _github(states)) if "live issue" in d["finding"])
     assert f["status"] == "PARTIAL"
+
+
+ENGINE_BRANCH = "brain/mission-523096880e41"
+
+
+def _engine_body(branch=ENGINE_BRANCH, issue="issues/8", pull="pull/18", run="actions/runs/9"):
+    return (
+        "# Engine path\n\nStatus: LIVE — an owner issue carried to a merged pull request\n\n"
+        "- repository: o/r\n"
+        f"- branch: {branch}\n"
+        f"- run: https://github.com/o/r/{run}\n"
+        f"- issue: https://github.com/o/r/{issue}\n"
+        f"- pull_request: https://github.com/o/r/{pull}\n"
+    )
+
+
+def _engine_states(branch=ENGINE_BRANCH, pull_ref=ENGINE_BRANCH,
+                   pull_created="2026-10-11T14:47:27Z", comment_user="Bot",
+                   comment_branch=None, comment_pull="https://github.com/o/r/pull/18",
+                   comment_run="https://github.com/o/r/actions/runs/9"):
+    comment = (f"- Branch: `{comment_branch or branch}`\n- Pull request: {comment_pull}\n"
+               f"\nWorkflow run: {comment_run}")
+    return {
+        "/issues/8": {"number": 8, "created_at": "2026-10-11T12:28:21Z",
+                      "body": "/brain simulate"},
+        "/pulls/18": {"number": 18, "created_at": pull_created, "head": {"ref": pull_ref},
+                      "body": "prepared by Brain's gated specialist workflow"},
+        "/runs/9": {"id": 9, "status": "completed", "conclusion": "success",
+                    "created_at": "2026-10-11T14:44:35Z"},
+        "/issues/8/comments?per_page=100": [
+            {"user": {"type": "User"}, "body": "please retry"},
+            {"user": {"type": comment_user}, "body": comment},
+        ],
+    }
+
+
+def test_evidence_trace_reads_the_runtime_mission_branch(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _engine_body())
+    assert trace["branch"] == ENGINE_BRANCH
+    assert trace["conversation"] == ""
+
+
+def test_evidence_trace_ignores_a_branch_the_run_did_not_mint(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _engine_body(branch="main"))
+    assert trace["branch"] == ""
+
+
+def test_verify_trace_accepts_the_engine_path(pa, tmp_path):
+    """The issue predates the run: the workflow fires on `issues: edited` too."""
+    trace = _recorded_trace(pa, tmp_path, _engine_body())
+    state, why = pa.verify_trace(trace, _github(_engine_states()))
+    assert state == "verified", why
+    assert ENGINE_BRANCH in why and "issue #8" in why and "pull request #18" in why
+
+
+def test_verify_trace_refutes_a_pull_request_on_another_branch(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _engine_body())
+    states = _engine_states(pull_ref="brain/mission-ffffffffffff")
+    state, why = pa.verify_trace(trace, _github(states))
+    assert state == "missing" and "not the branch brain/mission-523096880e41" in why
+
+
+def test_verify_trace_refutes_an_engine_trace_a_person_commented(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _engine_body())
+    state, why = pa.verify_trace(trace, _github(_engine_states(comment_user="User")))
+    assert state == "missing" and "no bot comment" in why
+
+
+def test_verify_trace_refutes_a_comment_that_omits_the_run(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _engine_body())
+    states = _engine_states(comment_run="(not recorded)")
+    state, why = pa.verify_trace(trace, _github(states))
+    assert state == "missing" and "no bot comment" in why
+
+
+def test_verify_trace_refutes_a_comment_naming_another_branch(pa, tmp_path):
+    trace = _recorded_trace(pa, tmp_path, _engine_body())
+    states = _engine_states(comment_branch="brain/mission-ffffffffffff")
+    state, why = pa.verify_trace(trace, _github(states))
+    assert state == "missing" and "no bot comment" in why
+
+
+def test_depth_passes_on_a_verified_engine_trace(pa, tmp_path):
+    _company_tree(tmp_path)
+    _evidence(tmp_path, "engine-run.md", _engine_body())
+    f = next(d for d in pa.depth_findings(tmp_path / "brain", _github(_engine_states()))
+             if "live issue" in d["finding"])
+    assert f["status"] == "OK"
+    assert any("engine-run.md" in row for row in f["evidence"])
