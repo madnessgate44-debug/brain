@@ -969,3 +969,47 @@ browser. Details + QA recipes: `.openhands/memory/2026-10-22.md`. Owner retains 
   `scripts/skills.py declaration "<task>"` = repo skill router (mandatory per ENGINEERING_EXECUTION_OS.md).
 - **Env:** lint tools not preinstalled → `pip install ruff==0.8.4 mypy==1.14.0 black==24.10.0
   pytest-cov==6.0.0`. `openhands` SDK present, `playwright` absent.
+
+## Engine path (`brain/company/`) — why the loop lands no PR (measured 2026-11-27)
+- **Live run = issue #375 → run 46020431346** (`brain-chat-company-workflow.yml`). Trigger: owner
+  files an issue containing `/brain simulate`; `/brain retry` reruns it.
+- Three independent blockers, all read from that run's log:
+  1. `plan_capabilities` (`brain/company/mission_capabilities.py`) classified *"add exactly one
+     regression test …"* as **read_only** → the workflow only audits and can never open a PR. Cause:
+     the determiner whitelist between verb and object was closed and lacked `exactly`/`only`. Fixed
+     on branch `fix/w3-live-run-trace` (PR #359), tests in `tests/test_mission_capabilities.py`.
+     **Any new mission phrasing must be checked against `plan_capabilities` first.**
+  2. `BRAIN_GITHUB_TOKEN` → `401 Bad credentials` at `credential_preflight` (blocker B8). Owner must
+     rotate the PAT; `build_gateway` falls back to the Actions token for reads only.
+  3. Model route → `HTTP 503` through all 3 attempts (`llm_provider.py:196`, B9).
+- The engine path **did** land one real PR: **#218**, run 38148411690 (2026-10-11), merged
+  2026-11-07. So "no engine-path run ever" in `docs/CLAUDE_CODE_PARITY_STATUS.md` was wrong; what is
+  missing is a *committed trace* in `watcher/knowledge/evidence/`.
+- **`audit` check is red on every PR** — `Shadow verdict: BLOCKED` because Actions has no model key
+  (B1, sweep 45568543873 = 0 WORKING, 8 NOT SET). Not a defect in any diff; it is the merge gate
+  failing closed. `tests (3.12)`, `tests (3.13)`, `python-tests`, `chromium-smoke` are the checks
+  that do pass.
+- **Local test suite:** `python3 -m pytest -q` → 569 passed / 6 failed / 2 skipped. The 6 are
+  `ModuleNotFoundError: No module named 'openhands'` (hooks, openhands_developer, session_resume) and
+  fail identically on a clean `origin/main` worktree — the SDK cannot install here because `lxml`
+  has no Python 3.13 wheel. CI installs `-e ".[dev]"` on 3.12 where it does install.
+- `python3 watcher/knowledge/tools/purpose_audit.py --gate` exits 0 on this branch; the depth section
+  verifies `issues/358 -> pull/359` against the API and refutes the 2026-11-24 record (no `- run:`
+  line, so nothing ties it to a run).
+
+## Session loop 2026-11-29 — engine-path live-run proof (W3)
+- **The engine path ran for real once and it was never recorded:** issue #208 -> run **38148411690**
+  -> PR **#218** (head `brain/mission-523096880e41`, bot author, merged). Verify with the API; it is
+  the only true engine trace, and it predates all "no engine run exists" claims.
+- **Engine tie = runtime branch name**, minted at `brain/company/tools.py:151`
+  (`brain/mission-<12 hex>`), printed in the run log and in the "Brain company workflow result"
+  comment the run posts on the issue. The workflow fired on `issues: [opened, edited]` then; only
+  `[opened]` now — so an issue legitimately predates the run (owner retry edit).
+- **W3 check now verifies two ties** (`purpose_audit.py`: `MISSION_BRANCH`, `_verify_mission_branch`):
+  session loop = conversation id in issue+PR; engine = PR head branch + bot comment naming branch,
+  PR and run. Landed on **PR #380**, unmerged. #320/#359 are older duplicates of the same fix — do
+  not add a fourth.
+- **Sandbox deps:** nothing installed here; install pytest==8.3.4, pytest-asyncio==0.24.0 and the
+  core deps (not `openhands-sdk`, which fails on py3.13/lxml). Expect 6 `ModuleNotFoundError:
+  openhands` failures, identical on clean main.
+- `curl | python3` is refused by the sandbox guard — use `curl -o file` then read it.
