@@ -969,3 +969,51 @@ browser. Details + QA recipes: `.openhands/memory/2026-10-22.md`. Owner retains 
   `scripts/skills.py declaration "<task>"` = repo skill router (mandatory per ENGINEERING_EXECUTION_OS.md).
 - **Env:** lint tools not preinstalled → `pip install ruff==0.8.4 mypy==1.14.0 black==24.10.0
   pytest-cov==6.0.0`. `openhands` SDK present, `playwright` absent.
+
+## Engine path (`brain/company/`) — why the loop lands no PR (measured 2026-11-27)
+- **Live run = issue #375 → run 46020431346** (`brain-chat-company-workflow.yml`). Trigger: owner
+  files an issue containing `/brain simulate`; `/brain retry` reruns it.
+- Three independent blockers, all read from that run's log:
+  1. `plan_capabilities` (`brain/company/mission_capabilities.py`) classified *"add exactly one
+     regression test …"* as **read_only** → the workflow only audits and can never open a PR. Cause:
+     the determiner whitelist between verb and object was closed and lacked `exactly`/`only`. Fixed
+     on branch `fix/w3-live-run-trace` (PR #359), tests in `tests/test_mission_capabilities.py`.
+     **Any new mission phrasing must be checked against `plan_capabilities` first.**
+  2. `BRAIN_GITHUB_TOKEN` → `401 Bad credentials` at `credential_preflight` (blocker B8). Owner must
+     rotate the PAT; `build_gateway` falls back to the Actions token for reads only.
+  3. Model route → `HTTP 503` through all 3 attempts (`llm_provider.py:196`, B9).
+- The engine path **did** land one real PR: **#218**, run 38148411690 (2026-10-11), merged
+  2026-11-07. So "no engine-path run ever" in `docs/CLAUDE_CODE_PARITY_STATUS.md` was wrong; what is
+  missing is a *committed trace* in `watcher/knowledge/evidence/`.
+- **`audit` check is red on every PR** — `Shadow verdict: BLOCKED` because Actions has no model key
+  (B1, sweep 45568543873 = 0 WORKING, 8 NOT SET). Not a defect in any diff; it is the merge gate
+  failing closed. `tests (3.12)`, `tests (3.13)`, `python-tests`, `chromium-smoke` are the checks
+  that do pass.
+- **Local test suite:** `python3 -m pytest -q` → 569 passed / 6 failed / 2 skipped. The 6 are
+  `ModuleNotFoundError: No module named 'openhands'` (hooks, openhands_developer, session_resume) and
+  fail identically on a clean `origin/main` worktree — the SDK cannot install here because `lxml`
+  has no Python 3.13 wheel. CI installs `-e ".[dev]"` on 3.12 where it does install.
+- `python3 watcher/knowledge/tools/purpose_audit.py --gate` exits 0 on this branch; the depth section
+  verifies `issues/358 -> pull/359` against the API and refutes the 2026-11-24 record (no `- run:`
+  line, so nothing ties it to a run).
+
+## Session loop 2026-11-30 — the daily gate could not verify the live-run proof (PR #380)
+- **State at start:** `purpose_audit.py` on main passes `live-run-evidence` on a bare canvas
+  conversation link (false pass, W3). Patch contract (b) and code_reviewer-on-agentic-runtime (c)
+  are **already closed on main** (`openhands_developer.py` collects `{"deleted": True}`; `agent_runner.py`
+  routes every non-developer role to `run_openhands_role`). So only item (a) was open.
+- **Open W3 PRs overlap — do not duplicate:** #380 (live-run verify, engine+session), #359 (older
+  live-run), #351 (repo-checkout temp dir). Extended #380 (branch `fix/w3-live-run-causal-tie`).
+- **Gap found in #380:** `verify_trace` only runs when `purpose_audit.py` can read GitHub, but the
+  daily gate job (`shadow-report.yml` `gate:` → `shadow/report.py --gate`) had **no GITHUB_TOKEN**
+  and **no `actions: read`**. `_gh_get`→None ⇒ `unverified` ⇒ status OK on *shape only*. Fix: added
+  `GITHUB_TOKEN` + `actions: read` + a guard test in `tests/test_shadow_purpose_gate.py`.
+- **Proof commands:** `python3 -m pytest tests/test_shadow_purpose_gate.py -q` (8 passed);
+  `GITHUB_TOKEN= python3 watcher/knowledge/tools/purpose_audit.py | grep -A1 "live issue"` shows
+  "GitHub was not read ... trace is not checked" while the token run shows the verified tie.
+- **Env:** pytest/pydantic/fastapi were NOT preinstalled here — `pip install -r requirements.txt`
+  plus `pytest==8.3.4 pytest-asyncio==0.24.0 httpx==0.28.1`. Full suite → 548 passed / 6 failed
+  (the 6 = `ModuleNotFoundError: openhands`, fail identically on clean main). `gh` needs
+  `GH_TOKEN="$GITHUB_TOKEN"` prefix; `env` dumps and `env -u GITHUB_TOKEN` are refused by the guard.
+- **CI on PRs:** `tests (3.12)/(3.13)`, `python-tests`, `chromium-smoke` pass; `audit` fails (B1);
+  **`Vercel` fails on every PR** (#385/#386 too) — environmental, not the diff.
