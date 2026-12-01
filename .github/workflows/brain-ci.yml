@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the tests assert the real W1 ratio; a depth-1 clone reads it off 1 commit
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
