@@ -46,6 +46,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # agent_status.py needs history: a depth-1 clone reads the W1 ratio off 1 commit
 
       - uses: actions/setup-python@v5
         with:

@@ -28,6 +28,14 @@ All three now have a scheduled loop. The session agent's was added 2026-11-03 (`
 - **Check:** the report-only ratio (`scripts/agent_status.py`), which must fall. **Enforced daily
   by Shadow** since 2026-11-07: `shadow-report.yml` runs `shadow/report.py --gate` on the 09:00
   cron, which fails the run when the ratio rises above its ratchet.
+- **Found and closed (2026-12-01): the ratchet was blind in the jobs that ran it.** `agent_status.py`
+  read `git log -60` from whatever checkout it was given; five workflows checked out at
+  `actions/checkout`'s default depth 1, so the "60-commit" ratio was computed from **one** commit.
+  Measured: a depth-1 clone printed `Report-only commits: 0/1 (0%) — W1 (limit 40%)`, exit 0, while
+  the same tree with full history printed `15/58 (26%)`. The tool now reports `NOT MEASURED` and
+  exits 1 when `git rev-parse --is-shallow-repository` is true, and `session-agent-loop.yml`,
+  `watcher-daily.yml`, `watcher-learning.yml`, `tests.yml` and `brain-ci.yml` ask for
+  `fetch-depth: 0`. Guarded by `tests/test_agent_status.py::test_every_workflow_that_runs_the_ratchet_checks_out_full_history`.
 
 ## W2 — We answer from memory, not from the code
 - **Evidence:** "how close are we to Claude Code" was answered **without reading the code**
