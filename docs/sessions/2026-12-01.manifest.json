@@ -1,0 +1,94 @@
+{
+ "date": "2026-12-01",
+ "count": 8,
+ "conversations": [
+  {
+   "id": "d97607e743ee4b21afa46d6452018d5c",
+   "title": "Openhands loop \u2014 2026-12-01 00:02:04 UTC",
+   "events": 226,
+   "pages": 3,
+   "owner_messages": 0,
+   "agent_messages": 0,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "717d65de722a6cbbdef378586f00a386b1b03593c10d99b0ae8fb0aa1e73d05e"
+  },
+  {
+   "id": "7574fc2f5ab04742a20ce9031359d097",
+   "title": "Openhands loop \u2014 2026-12-01 02:02:36 UTC",
+   "events": 129,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "ac680e4100a6706cfd346238031e88cf00e275c08ea034770ea186b2c588dfb5"
+  },
+  {
+   "id": "fd83c29a538c470aba8204501f7189ce",
+   "title": "Openhands loop \u2014 2026-12-01 04:06:11 UTC",
+   "events": 129,
+   "pages": 2,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "310fcd9ce66ad73d41a0e7ae7478f759dcc9125475e1f96ac7262ef0ef457078"
+  },
+  {
+   "id": "feb1442f391944c987d1f88c519236a9",
+   "title": "Small, real task: add a self-check utility to t...",
+   "events": 145,
+   "pages": 2,
+   "owner_messages": 1,
+   "agent_messages": 1,
+   "automation": false,
+   "sandbox_status": "PAUSED",
+   "log_sha256": "1f6e68d5cded1cd29f2a6f0b591d3ed4276ac73c37167c81380af64a4185a7f9"
+  },
+  {
+   "id": "9a37676be5414de1a4a3c0351b0c84de",
+   "title": "Openhands loop \u2014 2026-12-01 06:01:57 UTC",
+   "events": 255,
+   "pages": 3,
+   "owner_messages": 0,
+   "agent_messages": 1,
+   "automation": true,
+   "sandbox_status": "MISSING",
+   "log_sha256": "33223ffaf1d1952ce6d3d3f50055d2937389181275956ce4d2eda926ccef392d"
+  },
+  {
+   "id": "037ad8fb5ff942e580148a16fe8da640",
+   "title": "Ticket 1 of 6 (repo madnessgate44-debug/Blind-s...",
+   "events": 150,
+   "pages": 2,
+   "owner_messages": 1,
+   "agent_messages": 1,
+   "automation": false,
+   "sandbox_status": "PAUSED",
+   "log_sha256": "a39b004be0dd2dfa79ceaedea148ac68a3d0feae568eac1557b83f4b5407d8a4"
+  },
+  {
+   "id": "429cb69399e44133add8197a14cb2498",
+   "title": "AD-1 audit: read repo docs, write findings to S...",
+   "events": 273,
+   "pages": 3,
+   "owner_messages": 1,
+   "agent_messages": 1,
+   "automation": false,
+   "sandbox_status": "PAUSED",
+   "log_sha256": "eadd0589cdf09f0f0374cf8c6f885afd8a02e94456fa8358d17f8cfd737d58ff"
+  },
+  {
+   "id": "0a9a48445e264f369ec7b1732271a420",
+   "title": "Session agent loop \u2014 find and fix a real defect",
+   "events": 442,
+   "pages": 5,
+   "owner_messages": 1,
+   "agent_messages": 1,
+   "automation": false,
+   "sandbox_status": "PAUSED",
+   "log_sha256": "c7d92f9884bfe0f4ec08a26cbd237f893ee3beef3735b8cffe5547cf5f3ae6c1"
+  }
+ ]
+}
