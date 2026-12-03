@@ -65,6 +65,27 @@ All three now have a scheduled loop. The session agent's was added 2026-11-03 (`
   conversation link (`evidence_link`), `start_session_loop.py` accepts the list response and
   writes evidence even when the poll fails, and the workflow sets `pipefail` so a crashed run
   is red. Evidence: `watcher/knowledge/evidence/session-loop-20261108-114844.md`.
+- **Progress (2026-11-28): the live-run check now verifies causation, not coincidence.**
+  `main` passed on any `- link:` — a started conversation (`purpose_audit.py:184`, `evidence_link`
+  at `:96`). The open trace PRs are not enough either: #359 accepts a run whose actor matches the
+  pull request's author and whose start precedes it, and both are true by construction here,
+  because the scheduled job starts a conversation and exits *before* that conversation files the
+  issue and opens the pull request. Measured against GitHub on #359's own record: run 45209420890
+  finished 2026-11-23T15:49:33Z, 3.5 minutes before issue #358 and PR #359 existed. `verify_trace`
+  now requires the run to be completed, both artifacts to postdate its start, and the run's
+  runtime conversation id to appear in the issue body *and* the pull request body. A well-formed
+  trace that GitHub refutes turns the finding PARTIAL; without a token it is reported unverified,
+  never assumed true. Evidence: `watcher/knowledge/evidence/session-loop-20261128-140037-trace.md`.
+- **Progress (2026-11-29): the engine path's own live run is committed and verified.** Every
+  previous proof came from the session agent's loop. The *product's* loop had one real run —
+  owner issue #208 -> run 38148411690 -> pull request #218, merged — and nothing recorded it, so
+  the finding passed only on the session link. `purpose_audit.py` now accepts a second tie: the
+  engine mints `brain/mission-<12 hex>` at runtime (`brain/company/tools.py:151`), so a trace
+  verifies when the pull request sits on that branch and a bot comment on the issue names the
+  branch, the pull request and the run. The issue may predate the run: the workflow fires on
+  `issues: edited` too, and #208 was an owner retry edit — a rule that required the issue to be
+  newer would reject the only true engine trace. Evidence:
+  `watcher/knowledge/evidence/engine-run-20261011-144435.md`.
 
 ## W4 — The loop is never scheduled, so it does not run
 - **Evidence:** Shadow G1 — *"Nothing invokes `shadow.py` on a schedule."* Watcher's cycle steps

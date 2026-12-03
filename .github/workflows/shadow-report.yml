@@ -23,6 +23,7 @@ permissions:
   contents: read
   issues: write
   pull-requests: write
+  actions: read   # the gate reads the workflow run to verify a live issue -> PR trace
 
 jobs:
   report:
@@ -57,6 +58,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run the fit-for-purpose gate
+        env:
+          # Without the token the audit cannot read the issue, the pull request or the run, so
+          # it treats a well-formed trace as "unverified" and the gate passes on shape alone (W3).
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 shadow/report.py --gate
 
   sweep:
