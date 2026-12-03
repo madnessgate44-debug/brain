@@ -93,19 +93,22 @@ def imported_outside_tests(module_path: str, root: Path, tests_root: Path) -> bo
     return False
 
 
-def evidence_link(path: Path) -> str:
-    """Return the conversation link recorded in an evidence file, or "" if there is none.
+_ISSUE_URL = re.compile(r"https?://github\.com/[\w.-]+/[\w.-]+/issues/\d+")
+_PR_URL = re.compile(r"https?://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
 
-    A DRY RUN records no conversation, so it is not proof the loop ran. Only a real URL under
-    the writer's `- link:` field counts; the placeholder it writes when it has no link does not.
+
+def evidence_trace(path: Path) -> tuple[str, str]:
+    """Return (issue_url, pr_url) when an evidence file records both, else ("", "").
+
+    The finding is "issue -> PR", so a conversation link alone is not proof: it shows a run
+    started, not that it produced a pull request. W3 — require the end-to-end trace.
     """
-    for line in _read(path).splitlines():
-        stripped = line.strip()
-        if stripped.startswith("- link:"):
-            value = stripped.split(":", 1)[1].strip()
-            if value.startswith(("http://", "https://")):
-                return value
-    return ""
+    text = _read(path)
+    issue = _ISSUE_URL.search(text)
+    pr = _PR_URL.search(text)
+    if issue and pr:
+        return issue.group(0), pr.group(0)
+    return "", ""
 
 
 def depth_findings(root: Path) -> list[dict]:
@@ -181,14 +184,14 @@ def depth_findings(root: Path) -> list[dict]:
 
     evidence_dir = root.parent / "watcher" / "knowledge" / "evidence"
     proof = sorted(evidence_dir.glob("*.md")) if evidence_dir.is_dir() else []
-    links = {p.name: link for p in proof if (link := evidence_link(p))}
+    traces = {p.name: t for p in proof if (t := evidence_trace(p))[0]}
     out.append({
         "id": "live-run-evidence",
         "finding": "Committed evidence of a live issue -> PR run",
-        "status": "OK" if links else "MISSING",
-        "evidence": [f"{name} -> {link}" for name, link in links.items()]
-                    or ["no live-run evidence committed (a DRY RUN or an evidence file with no "
-                        "conversation link does not prove the loop ran)"],
+        "status": "OK" if traces else "MISSING",
+        "evidence": [f"{name}: {issue} -> {pr}" for name, (issue, pr) in traces.items()]
+                    or ["no committed issue -> PR trace (a conversation link, a DRY RUN, or a "
+                        "PR-less report only proves a run started, not that it produced a PR)"],
     })
 
     # W7: a role with no skill file runs on its bare contract. A missing skill is the Watcher's
