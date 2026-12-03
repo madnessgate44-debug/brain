@@ -47,10 +47,16 @@ The loops are real but **hemmed in**:
   mission whose `metadata.workflow_type == "software_company"`. So it is reachable, not dead.
 - But it only engages with a real provider; **tests inject fakes** (`agent_runner.py:403`
   comment). So the suite proves the *wiring*, not a live end-to-end coding run.
-- There is **no committed evidence of a real issue -> real PR** produced by this path. R2 was
-  proven by a single shell command through the SDK (`echo HELLO_AUDIT_123`), not a code change.
+- There **is** committed evidence of a real issue -> real PR produced by this path: issue #208
+  (`/brain simulate`) -> `Brain Chat Company Workflow` run 38148411690 -> PR #218 (branch
+  `brain/mission-523096880e41`, changing `tests/test_openhands_developer.py`), merged
+  2026-11-07. See `watcher/knowledge/evidence/live-run-20261011-issue208-pr218.md`, verified
+  against the GitHub API. The run is not *continuously* reproduced in CI because Actions has no
+  model key (B1/B9); the audit's depth check now requires an issue+PR trace, not a conversation
+  link, so a started-but-empty run cannot pass again (`purpose_audit.py` `evidence_trace`).
 - **Distance:** Claude Code's whole value is that it demonstrably does the work. Here the loop
-  is built, wired, and unit-tested but **not proven to land a real change**. **~2/10**.
+  is built, wired, unit-tested, and **proven once** to land a real change (PR #218); what is
+  missing is a live run re-proven on the current model route. **~5/10**.
 
 ### Capability table (present / partial / absent), with evidence
 
