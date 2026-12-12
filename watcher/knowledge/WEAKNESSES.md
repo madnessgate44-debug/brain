@@ -65,6 +65,15 @@ All three now have a scheduled loop. The session agent's was added 2026-11-03 (`
   conversation link (`evidence_link`), `start_session_loop.py` accepts the list response and
   writes evidence even when the poll fails, and the workflow sets `pipefail` so a crashed run
   is red. Evidence: `watcher/knowledge/evidence/session-loop-20261108-114844.md`.
+- **Progress (2026-12-03): the check now demands an issue -> PR trace, and one is committed.**
+  The 2026-11-08 entry still passed on a *conversation-start* link — a run that started, not a
+  PR it produced. `purpose_audit.py` now requires an evidence file to record both an issue URL
+  and a pull URL (`evidence_trace`); a conversation link alone is MISSING. The real trace was
+  never committed: issue #208 (`/brain simulate`) -> run 38148411690 -> PR #218 (merged), now
+  recorded in `watcher/knowledge/evidence/live-run-20261011-issue208-pr218.md`, verified against
+  the GitHub API. Regression tests:
+  `tests/test_purpose_audit.py::test_depth_rejects_a_conversation_link_without_an_issue_to_pr_trace`
+  and `::test_depth_passes_with_a_committed_issue_to_pr_trace`.
 
 ## W4 — The loop is never scheduled, so it does not run
 - **Evidence:** Shadow G1 — *"Nothing invokes `shadow.py` on a schedule."* Watcher's cycle steps

@@ -225,24 +225,29 @@ def _evidence(tmp_path: Path, name: str, body: str) -> None:
     (d / name).write_text(body, encoding="utf-8")
 
 
-def test_evidence_link_reads_a_real_conversation_link(pa, tmp_path):
+def test_evidence_trace_reads_issue_and_pr(pa, tmp_path):
     p = tmp_path / "e.md"
     p.write_text(
-        "# Session agent loop\n\nStatus: LIVE — conversation started\n\n"
-        "- app_conversation_id: abc\n- link: https://app.all-hands.dev/canvas/conversations/abc\n",
+        "# Live run\n\n"
+        "- issue: https://github.com/o/r/issues/208\n"
+        "- pr: https://github.com/o/r/pull/218\n",
         encoding="utf-8",
     )
-    assert pa.evidence_link(p) == "https://app.all-hands.dev/canvas/conversations/abc"
-
-
-def test_evidence_link_is_empty_for_a_dry_run(pa, tmp_path):
-    p = tmp_path / "e.md"
-    p.write_text(
-        "# Session agent loop\n\nStatus: DRY RUN — no conversation started\n\n"
-        "- app_conversation_id: (none)\n- link: (none)\n",
-        encoding="utf-8",
+    assert pa.evidence_trace(p) == (
+        "https://github.com/o/r/issues/208", "https://github.com/o/r/pull/218"
     )
-    assert pa.evidence_link(p) == ""
+
+
+def test_evidence_trace_is_empty_without_both_links(pa, tmp_path):
+    """A conversation link or a PR alone is not an issue -> PR trace."""
+    conversation = tmp_path / "conversation.md"
+    conversation.write_text(
+        "- link: https://app.all-hands.dev/canvas/conversations/abc\n", encoding="utf-8"
+    )
+    assert pa.evidence_trace(conversation) == ("", "")
+    pr_only = tmp_path / "pr.md"
+    pr_only.write_text("- pr: https://github.com/o/r/pull/218\n", encoding="utf-8")
+    assert pa.evidence_trace(pr_only) == ("", "")
 
 
 def test_depth_rejects_a_dry_run_as_live_evidence(pa, tmp_path):
@@ -255,12 +260,23 @@ def test_depth_rejects_a_dry_run_as_live_evidence(pa, tmp_path):
     assert f["status"] == "MISSING"
 
 
-def test_depth_passes_with_a_real_live_run_link(pa, tmp_path):
+def test_depth_rejects_a_conversation_link_without_an_issue_to_pr_trace(pa, tmp_path):
+    """W3 false pass: a conversation-start link proves a run started, not that it made a PR."""
     _company_tree(tmp_path)
     _evidence(tmp_path, "session-loop-2.md",
               "# Session agent loop\n\nStatus: LIVE — conversation started\n\n"
               "- app_conversation_id: conv-9\n"
               "- link: https://app.all-hands.dev/canvas/conversations/conv-9\n")
     f = next(d for d in pa.depth_findings(tmp_path / "brain") if "live issue" in d["finding"])
+    assert f["status"] == "MISSING"
+
+
+def test_depth_passes_with_a_committed_issue_to_pr_trace(pa, tmp_path):
+    _company_tree(tmp_path)
+    _evidence(tmp_path, "live-run.md",
+              "# Live run\n\n"
+              "- issue: https://github.com/o/r/issues/208\n"
+              "- pr: https://github.com/o/r/pull/218\n")
+    f = next(d for d in pa.depth_findings(tmp_path / "brain") if "live issue" in d["finding"])
     assert f["status"] == "OK"
-    assert any("conv-9" in e for e in f["evidence"])
+    assert any("issues/208" in e and "pull/218" in e for e in f["evidence"])
