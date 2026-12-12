@@ -36,6 +36,15 @@ def _run(args: list[str], cwd: Path) -> str:
         return ""
 
 
+def history_is_shallow(repo: Path) -> bool:
+    """True when the checkout has truncated history (`actions/checkout` defaults to depth 1).
+
+    A depth-1 clone answers `git log -60` with one commit, so the ratio below is computed from a
+    sample of one and always reads 0%. A gate that cannot measure must not report a pass.
+    """
+    return _run(["git", "rev-parse", "--is-shallow-repository"], repo).strip() == "true"
+
+
 def classify_workflows(repo: Path) -> dict[str, list[str]]:
     """Map each agent to the workflows that belong to it (by filename or by content).
 
@@ -85,6 +94,7 @@ def build(repo: Path, commits: int) -> dict:
     owned = classify_workflows(repo)
     scheduled = scheduled_workflows(repo)
     report_only, total = report_only_ratio(repo, commits)
+    shallow = history_is_shallow(repo)
     agents = []
     for a in AGENTS:
         sched = [w for w in owned[a] if w in scheduled]
@@ -104,6 +114,8 @@ def build(repo: Path, commits: int) -> dict:
         "commits_with_files": total,
         "report_only_pct": pct,
         "max_report_only_pct": MAX_REPORT_ONLY_PCT,
+        "history_shallow": shallow,
+        "report_only_measured": not shallow,
         "report_only_over_limit": over,
         "missing_expected": [a["agent"] for a in agents if a["expected_scheduled"] and not a["has_scheduled_loop"]],
         "open_gaps": [a["agent"] for a in agents if not a["has_scheduled_loop"]],
@@ -119,7 +131,14 @@ def render(report: dict) -> str:
     total = report["commits_with_files"]
     pct = report.get("report_only_pct", (100 * report["report_only"] / total) if total else 0.0)
     limit = report.get("max_report_only_pct", MAX_REPORT_ONLY_PCT)
-    lines += ["", f"Report-only commits: {report['report_only']}/{total} ({pct:.0f}%) — W1 (limit {limit:.0f}%)"]
+    lines.append("")
+    if report.get("report_only_measured", True):
+        lines.append(f"Report-only commits: {report['report_only']}/{total} ({pct:.0f}%) — W1 (limit {limit:.0f}%)")
+    else:
+        lines.append(
+            "Report-only ratio: NOT MEASURED — this checkout has shallow history, so the W1 "
+            f"ratchet ({limit:.0f}%) cannot be checked. Set `fetch-depth: 0` on actions/checkout."
+        )
     if report.get("report_only_over_limit"):
         lines.append(
             f"FAIL — report-only {pct:.0f}% is above the {limit:.0f}% ratchet. "
@@ -143,9 +162,14 @@ def main() -> int:
         print(json.dumps(report, indent=2))
     else:
         print(render(report), end="")
-    # Fail on a regression (an agent that should be scheduled but is not), and on the W1 ratchet
-    # (the report-only ratio must not rise). The ratchet is what makes W1 bite instead of print.
-    failed = bool(report["missing_expected"]) or bool(report.get("report_only_over_limit"))
+    # Fail on a regression (an agent that should be scheduled but is not), on the W1 ratchet
+    # (the report-only ratio must not rise), and on a ratio that could not be measured at all —
+    # a gate that cannot measure must not report a pass.
+    failed = (
+        bool(report["missing_expected"])
+        or bool(report.get("report_only_over_limit"))
+        or not report.get("report_only_measured", True)
+    )
     return 1 if failed else 0
 
 

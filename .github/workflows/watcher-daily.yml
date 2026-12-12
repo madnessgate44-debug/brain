@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # agent_status.py needs history: a depth-1 clone reads the W1 ratio off 1 commit
 
       - name: Set up Python
         uses: actions/setup-python@v5
