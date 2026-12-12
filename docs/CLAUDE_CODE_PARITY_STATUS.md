@@ -47,10 +47,18 @@ The loops are real but **hemmed in**:
   mission whose `metadata.workflow_type == "software_company"`. So it is reachable, not dead.
 - But it only engages with a real provider; **tests inject fakes** (`agent_runner.py:403`
   comment). So the suite proves the *wiring*, not a live end-to-end coding run.
-- There is **no committed evidence of a real issue -> real PR** produced by this path. R2 was
-  proven by a single shell command through the SDK (`echo HELLO_AUDIT_123`), not a code change.
+- **There is committed evidence of a real issue -> real PR produced by this path** — once, on
+  2026-10-11: run `38148411690` (`issues`, success) took owner issue #208 and opened pull request
+  #218 on the runtime-minted branch `brain/mission-523096880e41`; the PR merged on 2026-11-07.
+  The change was small (one test file, `tests/test_openhands_developer.py`), and the trace was
+  never recorded until 2026-11-29 (`watcher/knowledge/evidence/engine-run-20261011-144435.md`).
+  It is verified, not asserted: `purpose_audit.py` reads the issue, the PR, the run and the
+  issue's bot comment and requires all four to agree.
+- It is **not repeatable today**: the 2026-11-27 attempt (issue #375 -> run 46020431346) failed
+  at `credential_preflight` (`BRAIN_GITHUB_TOKEN` 401, blocker B8) and on the model route
+  (HTTP 503, B9). One proof is not a working path.
 - **Distance:** Claude Code's whole value is that it demonstrably does the work. Here the loop
-  is built, wired, and unit-tested but **not proven to land a real change**. **~2/10**.
+  has done it once, end to end, with a merged PR; it has not done it since. **~4/10**.
 
 ### Capability table (present / partial / absent), with evidence
 
@@ -95,8 +103,10 @@ The Watcher's job is not to report this table. It is to **act on it**, in this o
 
 1. **Prove the loop once, for real.** Dispatch the company workflow on a trivial issue against
    a real repo and commit the resulting PR link as evidence. (Closes "the proof" gap.)
-   *Status 2026-11-09: an open PR (#307) makes the audit require a real conversation link and
-   commits one; not merged.*
+   *Done 2026-11-29 for the record that already existed: issue #208 -> run 38148411690 ->
+   pull request #218 (merged). `purpose_audit.py` now verifies that chain against GitHub, and
+   the session loop's own chain (issue #379 -> run 46152345101 -> PR #380). Re-running the
+   engine path is still blocked by B8 (token) and B9 (model route).*
 2. **Lift the patch contract.** Allow deletions and unplanned new files inside the sandbox,
    with the existing review gates as the guard. (Closes most of "the reach" gap.)
    *Done 2026-11-09 — see "Lifted the patch contract" above.*

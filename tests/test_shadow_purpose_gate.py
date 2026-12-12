@@ -68,3 +68,31 @@ def test_workflow_checks_out_full_history_for_the_ratio(report):
     """A shallow clone would make the W1 ratio read a 1-commit history and go falsely red."""
     wf = (_ROOT / ".github" / "workflows" / "shadow-report.yml").read_text(encoding="utf-8")
     assert wf.count("fetch-depth: 0") >= 2, "both the gate and report jobs read git history"
+
+
+def _job_block(workflow: str, job: str) -> str:
+    """Return the YAML block for one job (from `  <job>:` to the next top-level job)."""
+    lines = workflow.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.rstrip() == f"  {job}:")
+    end = next(
+        (i for i in range(start + 1, len(lines))
+         if lines[i][:4].strip() and len(lines[i]) - len(lines[i].lstrip()) == 2
+         and lines[i].rstrip().endswith(":")),
+        len(lines),
+    )
+    return "\n".join(lines[start:end])
+
+
+def test_gate_job_verifies_the_trace_against_github(report):
+    """The daily gate must be able to read the run, so a well-formed trace is not a false pass.
+
+    `purpose_audit.py` returns `unverified` -> `OK` when there is no token, so a gate job that
+    runs without `GITHUB_TOKEN` (or without `actions: read` for the run) passes on the *shape* of
+    the evidence, not on GitHub confirming it (W3). Both halves of the wiring are required.
+    """
+    wf = (_ROOT / ".github" / "workflows" / "shadow-report.yml").read_text(encoding="utf-8")
+    gate = _job_block(wf, "gate")
+    assert "report.py --gate" in gate
+    assert "GITHUB_TOKEN" in gate, "the gate needs a token or the trace is never verified"
+    permissions = wf.split("jobs:", 1)[0]
+    assert "actions: read" in permissions, "reading /actions/runs/{id} needs actions: read"
